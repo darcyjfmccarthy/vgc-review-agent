@@ -1,0 +1,18 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      VGC_COACH_ENV: docker
+      VGC_COACH_DATA_DIR: /app/data
+      VGC_COACH_REPORTS_DIR: /app/reports
+      VGC_COACH_DB_PATH: /app/data/vgc_coach.db
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+      - ./docs:/app/docs:ro
+    stdin_open: true
+    tty: true

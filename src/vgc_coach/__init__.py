@@ -1,0 +1,1 @@
+"""VGC Coach application package."""

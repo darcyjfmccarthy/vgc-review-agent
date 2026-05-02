@@ -1,0 +1,1 @@
+"""Damage calculation domain placeholders."""

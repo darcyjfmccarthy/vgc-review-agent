@@ -13,6 +13,8 @@ Build an agentic Pokémon VGC preparation assistant that helps a player:
 
 The app should behave like a serious VGC prep partner or coach. It should not attempt to play games live. Its purpose is **preparation, retrospective review, and strategic memory**.
 
+The system should also be straightforward to run and deploy in a containerized environment. Docker should be treated as a first-class deployment target so the app can be run locally or self-hosted with minimal machine-specific setup.
+
 ## 2. Non-goals
 
 The system should **not**:
@@ -197,6 +199,22 @@ VGC Coach Agent
 ```
 
 The agent should orchestrate tool calls and reasoning steps. It should not be responsible for parsing raw logs or calculating damage using free-form reasoning.
+
+Deployment should also follow a simple container-first model:
+
+```text
+Docker image
+-> app process
+-> deterministic tools
+-> persistent storage
+-> generated reports
+```
+
+The application should be designed so it can run:
+
+- locally without Docker during development
+- in Docker for reproducible local setup
+- in Docker Compose or a similar orchestrator for self-hosted deployment
 
 ## 5. Tooling requirements
 
@@ -852,6 +870,8 @@ The system should automatically fail or flag outputs that:
 }
 ```
 
+Storage should be abstracted behind repositories so the first implementation can use SQLite with a mounted Docker volume, while later deployments can swap to Postgres or another database without rewriting core workflow logic.
+
 ## 13. Interface expectations
 
 The first interface can be simple.
@@ -874,6 +894,13 @@ The app may be implemented as:
 - local Streamlit app
 - CLI plus markdown reports
 - notebook-style tool
+
+Deployment expectations:
+
+- the app should ship with a `Dockerfile`
+- local deployment should be supported through `docker compose`
+- persistent data such as the database, cached inputs, and generated reports should be stored on mounted volumes
+- configuration should be environment-variable driven so the same image can run in development and deployment environments
 
 The architecture should not depend heavily on UI choice.
 
@@ -919,4 +946,3 @@ Active team
 The system should become more useful as the player practices, because it accumulates evidence-backed matchup knowledge and can re-evaluate prior assumptions when new replay evidence contradicts them.
 
 The success criterion is not whether the agent always recommends the objectively best line. The success criterion is whether it consistently produces grounded, testable, strategically useful analysis that helps the player prepare better and learn faster from practice.
-
