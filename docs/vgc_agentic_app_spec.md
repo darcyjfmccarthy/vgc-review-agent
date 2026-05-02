@@ -15,6 +15,8 @@ The app should behave like a serious VGC prep partner or coach. It should not at
 
 The system should also be straightforward to run and deploy in a containerized environment. Docker should be treated as a first-class deployment target so the app can be run locally or self-hosted with minimal machine-specific setup.
 
+The primary product experience should be a web application with a TypeScript frontend talking to a Python backend API.
+
 ## 2. Non-goals
 
 The system should **not**:
@@ -188,14 +190,16 @@ Use a **single orchestrator agent with deterministic tools**, not a true multi-a
 Conceptual architecture:
 
 ```text
-VGC Coach Agent
-├── Team Parser Tool
-├── Replay Parser Tool
-├── Damage Calculator Tool
-├── Matchup Memory Tool
-├── Similar Team / Archetype Retrieval Tool
-├── Line Evaluator Tool
-└── Report Generator
+TypeScript Frontend
+-> Python API
+-> VGC Coach Agent
+   -> Team Parser Tool
+   -> Replay Parser Tool
+   -> Damage Calculator Tool
+   -> Matchup Memory Tool
+   -> Similar Team / Archetype Retrieval Tool
+   -> Line Evaluator Tool
+   -> Report Generator
 ```
 
 The agent should orchestrate tool calls and reasoning steps. It should not be responsible for parsing raw logs or calculating damage using free-form reasoning.
@@ -203,8 +207,9 @@ The agent should orchestrate tool calls and reasoning steps. It should not be re
 Deployment should also follow a simple container-first model:
 
 ```text
-Docker image
--> app process
+Docker services
+-> frontend
+-> backend API
 -> deterministic tools
 -> persistent storage
 -> generated reports
@@ -215,6 +220,8 @@ The application should be designed so it can run:
 - locally without Docker during development
 - in Docker for reproducible local setup
 - in Docker Compose or a similar orchestrator for self-hosted deployment
+
+The frontend should own structured workflow screens, report presentation, and note approval actions. The backend should own orchestration, tool execution, persistence, and report generation.
 
 ## 5. Tooling requirements
 
@@ -874,7 +881,7 @@ Storage should be abstracted behind repositories so the first implementation can
 
 ## 13. Interface expectations
 
-The first interface can be simple.
+The preferred interface is a web app with a TypeScript frontend.
 
 Minimum useful UI:
 
@@ -888,21 +895,32 @@ Minimum useful UI:
 - Approve, edit, or reject proposed memory updates
 - Query previous matchup notes
 
-The app may be implemented as:
+Recommended frontend characteristics:
 
-- web app
-- local Streamlit app
-- CLI plus markdown reports
-- notebook-style tool
+- TypeScript-based
+- optimized for structured screens rather than chat alone
+- able to display report sections alongside supporting evidence
+- able to surface pending memory updates with explicit approve, edit, and reject actions
+
+Suggested top-level screens:
+
+- Active Team
+- Matchup Prep
+- Replay Review
+- Memory
+- Reports
+
+The CLI can still exist for development, testing, and batch workflows, but it should not be treated as the primary long-term interface.
 
 Deployment expectations:
 
 - the app should ship with a `Dockerfile`
 - local deployment should be supported through `docker compose`
+- Docker Compose should support both frontend and backend services
 - persistent data such as the database, cached inputs, and generated reports should be stored on mounted volumes
 - configuration should be environment-variable driven so the same image can run in development and deployment environments
 
-The architecture should not depend heavily on UI choice.
+The backend architecture should not depend heavily on the frontend framework, but the product should be designed with a web UI as the default experience.
 
 ## 14. Report style
 

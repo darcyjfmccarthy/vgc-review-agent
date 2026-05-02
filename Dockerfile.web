@@ -1,0 +1,14 @@
+FROM node:20-alpine
+
+WORKDIR /workspace
+
+COPY apps/web/package.json ./package.json
+
+RUN npm install
+
+COPY apps/web ./
+COPY docker /opt/docker
+
+RUN chmod +x /opt/docker/web-entrypoint.sh
+
+ENTRYPOINT ["/opt/docker/web-entrypoint.sh"]

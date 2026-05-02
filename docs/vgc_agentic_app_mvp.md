@@ -24,14 +24,17 @@ The MVP will be a local-first application with:
 - deterministic damage calculation
 - structured matchup memory
 - markdown report generation
-- a simple CLI entrypoint
-- Dockerized deployment via a single app container
+- a thin TypeScript web frontend
+- a Python backend API
+- an optional CLI entrypoint for development
+- Dockerized deployment via frontend and backend containers
 
 This keeps the implementation small while preserving the same boundaries the final product will need.
 
 The recommended operating model is:
 
 - run locally in Python during development
+- run the frontend in a standard TypeScript web workflow during development
 - run in Docker for normal usage and deployment
 - persist app state through mounted volumes
 
@@ -107,7 +110,7 @@ The MVP should not include:
 
 - live play support
 - real-time battle recommendations
-- a polished web UI
+- a polished or heavily designed frontend
 - automatic archetype similarity search or embeddings
 - advanced line simulation beyond deterministic calcs
 - automatic memory writes without approval
@@ -120,12 +123,21 @@ These can be layered in later without changing the repo shape.
 
 The recommended MVP interface is:
 
-- CLI commands for ingesting teams and replays
+- a thin TypeScript web app for the main workflows
 - markdown reports saved to disk
 - SQLite-backed local storage
-- Docker Compose for startup and persistence
+- Docker Compose for frontend, backend, and persistence
+- CLI commands kept for development and debugging
 
-Suggested commands:
+Recommended MVP screens:
+
+- Active Team
+- Matchup Prep
+- Replay Review
+- Memory
+- Reports
+
+Suggested CLI commands:
 
 ```text
 vgc-coach team set --file my_team.txt
@@ -141,18 +153,19 @@ Suggested Docker commands:
 
 ```text
 docker compose up --build
-docker compose run --rm app vgc-coach team set --file /workspace/data/my_team.txt
-docker compose run --rm app vgc-coach matchup theory --opponent /workspace/data/opponent_team.txt
+docker compose run --rm api vgc-coach team set --file /workspace/data/my_team.txt
+docker compose run --rm api vgc-coach matchup theory --opponent /workspace/data/opponent_team.txt
 ```
 
-This gives us a usable product quickly and keeps the orchestration and domain logic independent from any later UI.
+This gives us a usable product quickly while letting the real user workflow happen in the browser instead of only through the terminal.
 
 ## 6. MVP architecture
 
 Use a single orchestrator with deterministic tool adapters.
 
 ```text
-CLI / future UI
+TypeScript web UI / CLI
+-> Python API
 -> application services
 -> orchestrator
 -> deterministic tools
@@ -166,7 +179,7 @@ Core rules:
 - the LLM does not parse teams or replays directly
 - the damage calculator is required for benchmark claims
 - replay-derived memory updates are staged before approval
-- the app must run cleanly inside a Docker container with mounted volumes for stateful data
+- the app must run cleanly inside Docker with mounted volumes for stateful data
 
 ## 7. MVP tool scope
 
@@ -225,7 +238,9 @@ Not required yet:
 ### Phase 1: Foundations
 
 - project scaffolding
-- Dockerfile, docker-compose.yml, and .dockerignore
+- Dockerfiles, docker-compose.yml, and .dockerignore
+- frontend app scaffold
+- backend API scaffold
 - schemas and storage
 - team parser
 - active team workflow
@@ -258,11 +273,25 @@ This structure is designed so the MVP and final product share the same top-level
 ```text
 vgc-review-agent/
 ├── apps/
-│   └── cli/
-│       ├── __init__.py
-│       └── main.py
+│   ├── cli/
+│   │   ├── __init__.py
+│   │   └── main.py
+│   └── web/
+│       ├── package.json
+│       ├── tsconfig.json
+│       ├── vite.config.ts
+│       ├── public/
+│       └── src/
+│           ├── main.tsx
+│           ├── App.tsx
+│           ├── routes/
+│           ├── components/
+│           ├── features/
+│           ├── lib/
+│           └── styles/
 ├── docker/
-│   ├── entrypoint.sh
+│   ├── api-entrypoint.sh
+│   ├── web-entrypoint.sh
 │   └── compose/
 ├── docs/
 │   ├── vgc_agentic_app_spec.md
@@ -271,6 +300,10 @@ vgc-review-agent/
 │   └── vgc_coach/
 │       ├── __init__.py
 │       ├── config.py
+│       ├── api/
+│       │   ├── __init__.py
+│       │   ├── app.py
+│       │   └── routes/
 │       ├── orchestrator/
 │       │   ├── __init__.py
 │       │   └── coach_agent.py
@@ -345,10 +378,10 @@ vgc-review-agent/
 ├── .dockerignore
 ├── .env.example
 ├── docker-compose.yml
-├── Dockerfile
+├── Dockerfile.api
+├── Dockerfile.web
 ├── pyproject.toml
-├── README.md
-└── Makefile
+└── README.md
 ```
 
 ## 10. Why this repo structure matches the final product
@@ -356,6 +389,7 @@ vgc-review-agent/
 The important separation is:
 
 - `apps/` for interfaces
+- `apps/web/` for the TypeScript frontend
 - `application/` for workflows and use cases
 - `orchestrator/` for agent control logic
 - `domain/` for core business objects
@@ -366,7 +400,7 @@ The important separation is:
 
 That means later additions can slot in cleanly:
 
-- a web app can be added under `apps/web/`
+- the MVP web app can grow without restructuring the backend package
 - improved retrieval can be added under `tools/memory_store/` or a new `tools/retrieval/`
 - a richer report UI can reuse `application/` and `domain/` unchanged
 - more evals can expand under `tests/evals/`
@@ -394,38 +428,42 @@ This is enough for a serious local-first workflow and can later move behind a re
 
 The MVP should ship with:
 
-- a `Dockerfile` for the app image
+- a frontend Docker image
+- a backend Docker image
 - a `docker-compose.yml` for local deployment
 - environment-variable based configuration
 - mounted volumes for database and report persistence
-- a documented default command that starts the CLI-capable app container
+- a documented default command that starts both frontend and backend locally
 
-If a later web UI is added, it should reuse the same application image where practical.
+The CLI should remain available inside the backend image for development and debugging tasks.
 
 ## 13. MVP acceptance criteria
 
 The MVP is done when a user can:
 
 1. save an active team from importable text
-2. generate a matchup theory report against an opponent team
-3. see calc-backed benchmark claims in that report
-4. review a replay or BO3 set against the active team
-5. receive proposed memory updates with evidence references
-6. approve those notes and see them appear in a later matchup theory report
-7. start the app with `docker compose` and persist database state and reports across container restarts
+2. do that through a simple web UI
+3. generate a matchup theory report against an opponent team
+4. see calc-backed benchmark claims in that report
+5. review a replay or BO3 set against the active team
+6. receive proposed memory updates with evidence references
+7. approve those notes and see them appear in a later matchup theory report
+8. start the app with `docker compose` and persist database state and reports across container restarts
 
 ## 14. Recommended first implementation priorities
 
 Build in this order:
 
 1. Docker scaffold plus project storage layout
-2. team parser plus storage
-3. active team workflow
-4. damage calc adapter
-5. matchup theory report
-6. replay parser
-7. replay review report
-8. staged memory update flow
-9. eval harness
+2. backend API and frontend scaffold
+3. team parser plus storage
+4. active team workflow
+5. first web screen for active team management
+6. damage calc adapter
+7. matchup theory report
+8. replay parser
+9. replay review report
+10. staged memory update flow
+11. eval harness
 
 This gives a usable product early while keeping each new layer grounded by structured data.

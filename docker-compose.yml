@@ -1,8 +1,8 @@
 services:
-  app:
+  api:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.api
     env_file:
       - .env
     environment:
@@ -10,9 +10,35 @@ services:
       VGC_COACH_DATA_DIR: /app/data
       VGC_COACH_REPORTS_DIR: /app/reports
       VGC_COACH_DB_PATH: /app/data/vgc_coach.db
+      VGC_COACH_API_HOST: 0.0.0.0
+      VGC_COACH_API_PORT: 8000
     volumes:
       - ./data:/app/data
       - ./reports:/app/reports
       - ./docs:/app/docs:ro
+      - ./src:/app/src
+      - ./apps:/app/apps
+    command: uvicorn vgc_coach.api.app:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
     stdin_open: true
     tty: true
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    env_file:
+      - .env
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+    volumes:
+      - ./apps/web:/workspace
+      - web_node_modules:/workspace/node_modules
+    command: npm run dev -- --host 0.0.0.0 --port 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  web_node_modules:
